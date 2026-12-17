@@ -28,7 +28,22 @@ jobs:
         run: npx cap sync android
       - name: Force landscape
         run: sed -i 's/android:configChanges/android:screenOrientation="landscape" android:configChanges/' android/app/src/main/AndroidManifest.xml
-      - name: Assemble debug APK
-        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - name: Add Maven Central mirror (avoids 429 rate limits)
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'EOF'
+          allprojects {
+            buildscript { repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } } }
+            repositories { maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' } }
+          }
+          EOF
+      - name: Assemble debug APK (retries on network errors)
+        run: |
+          cd android && chmod +x gradlew
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Attempt $i failed, retrying in 30s"; sleep 30
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with: { name: quiet-floor-debug-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
