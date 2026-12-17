@@ -17,12 +17,15 @@ function bfs(a,b){const k=p=>p[0]+','+p[1],q=[a],prev={};prev[k(a)]=null;
  const o=[];if(!(k(b) in prev))return o;let c=b;while(c&&!(c[0]==a[0]&&c[1]==a[1])){o.unshift(c);c=prev[k(c)]}return o}
 /* ---------- renderer / scene ---------- */
 const R=new T.WebGLRenderer({canvas:$('c'),antialias:!coarse,powerPreference:'high-performance'});
-let comp=null,fx=0,ssao=null,NOAO=[],fc=0,pr=Math.min(devicePixelRatio,2);R.setPixelRatio(pr);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+let finP=null,comp=null,fx=0,ssao=null,NOAO=[],fc=0,pr=Math.min(devicePixelRatio,2);R.setPixelRatio(pr);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
 R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.25;R.outputEncoding=T.sRGBEncoding;
 const scene=new T.Scene();scene.background=new T.Color(0x04060b);scene.fog=new T.FogExp2(0x05070d,.04);
 const cam=new T.PerspectiveCamera(72,1,.05,90);cam.rotation.order='YXZ';scene.add(cam);
+const VM=new T.Group();cam.add(VM);{const sl=new T.MeshStandardMaterial({color:0x0b0b0e,roughness:.7}),sk=new T.MeshStandardMaterial({color:0x1a1210,roughness:.8});
+ const a=new T.Mesh(new T.BoxGeometry(.09,.09,.5),sl);a.position.z=.1;VM.add(a);const h=new T.Mesh(new T.BoxGeometry(.1,.07,.14),sk);h.position.z=-.2;VM.add(h);
+ VM.scr=new T.Mesh(new T.PlaneGeometry(.07,.045),new T.MeshBasicMaterial({color:0x40ff90}));VM.scr.position.set(0,.047,-.02);VM.scr.rotation.x=-Math.PI/2;VM.add(VM.scr);VM.position.set(-.26,-.24,-.45);VM.rotation.set(.1,.25,-.05)}
 function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(comp)comp.setSize(innerWidth*pr|0,innerHeight*pr|0)}
-addEventListener('resize',resize);resize();
+addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,250));if(window.visualViewport)visualViewport.addEventListener('resize',resize);resize();setTimeout(resize,400);
 const hemi=new T.HemisphereLight(0x3a5080,0x150c06,.45);scene.add(hemi);
 const moon=new T.DirectionalLight(0x8fb4ff,1.4);moon.castShadow=true;moon.shadow.mapSize.set(coarse?1024:2048,coarse?1024:2048);
 Object.assign(moon.shadow.camera,{left:-30,right:30,top:30,bottom:-30,near:1,far:70});moon.shadow.bias=-.0006;scene.add(moon,moon.target);
@@ -50,7 +53,10 @@ function mkMat(n){const[d,rough,met,bump]=TX[n],s=coarse?256:512,c=document.crea
  const m=new T.MeshStandardMaterial({map,roughnessMap:t(rc),roughness:1,metalness:met});
  if(bump){m.bumpMap=t(c);m.bumpScale=2}else{m.normalMap=t(nc);m.normalScale.set(1,1)}return m}
 const M={};for(const k in TX)M[k]=mkMat(k);
-const glassWin=new T.MeshStandardMaterial({color:0x8fb0d0,transparent:true,opacity:.12,roughness:.03,metalness:.9});
+const wetTex=(()=>{const c=document.createElement('canvas');c.width=128;c.height=256;const x=c.getContext('2d');x.fillStyle='rgba(120,160,200,.07)';x.fillRect(0,0,128,256);
+ for(let i=0;i<70;i++){const px=rnd()*128,py=rnd()*200,l=10+rnd()*50;x.strokeStyle=`rgba(190,215,255,${.1+rnd()*.25})`;x.lineWidth=1+rnd()*1.5;x.beginPath();x.moveTo(px,py);x.lineTo(px+rnd()*3-1.5,py+l);x.stroke();x.fillStyle='rgba(220,235,255,.5)';x.beginPath();x.arc(px,py+l,1.5+rnd(),0,7);x.fill()}
+ const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;return t})();
+const glassWin=new T.MeshStandardMaterial({color:0xb4cfe8,map:wetTex,transparent:true,roughness:.03,metalness:.9,depthWrite:false});
 const tableGlass=new T.MeshStandardMaterial({color:0xaad0e8,transparent:true,opacity:.28,roughness:.02,metalness:.2});
 /* ---------- skyline + rain ---------- */
 let skyTex;
@@ -135,6 +141,9 @@ function aiUpdate(dt,time){const L=LEVELS[lv];let sp=0;
 const D=new T.Object3D(),boxG=new T.BoxGeometry(CS,WH,CS),plG=new T.PlaneGeometry(CS,CS).rotateX(-Math.PI/2),winG=new T.BoxGeometry(CS,WH,.12);
 let safe,elev,lamps=[],beams=[];
 const coneG=new T.CylinderGeometry(.25,1.5,3.1,16,1,true).translate(0,-1.55,0);
+const artMat=[0,1,2].map(k=>{const c=document.createElement('canvas');c.width=128;c.height=96;const x=c.getContext('2d');x.fillStyle=['#10243a','#3a1620','#1f2a1c'][k];x.fillRect(0,0,128,96);
+ for(let i=0;i<14;i++){x.fillStyle=`hsla(${[30,200,340][k]+rnd()*40},60%,${35+rnd()*30}%,.7)`;x.beginPath();x.arc(rnd()*128,rnd()*96,6+rnd()*26,0,7);x.fill()}x.strokeStyle='#caa24a';x.lineWidth=8;x.strokeRect(0,0,128,96);
+ const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return new T.MeshStandardMaterial({map:t,roughness:.6,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.22})});
 function mkProp(g,t){const add=(geo,mat,x,y,z)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m},B=(w,h,d)=>new T.BoxGeometry(w,h,d);
  if(t===0){add(B(1.8,2.3,.4),M.wood,0,1.15,0);for(let k=0;k<3;k++)for(let b=0;b<6;b++)add(B(.18,.4,.3),PM.book[(b+k)%3],-.7+b*.27,.45+k*.7,.06)}
  else if(t===1){add(B(1.8,.4,.8),M.rug,0,.3,0);add(B(1.8,.55,.2),M.rug,0,.7,-.3);add(B(.2,.5,.8),M.rug,-.9,.5,0);add(B(.2,.5,.8),M.rug,.9,.5,0)}
@@ -146,6 +155,8 @@ function props(pos){let s=lv*7+3;const r=()=>(s=s*16807%2147483647)/2147483647,L
  cand.sort(()=>r()-.5);let n=0;
  for(const[i,j,w]of cand){if(n>=9)break;set(i,j,'B');if(!ok()){set(i,j,'.');continue}
   const g=new T.Group();mkProp(g,n%4);g.position.set(cc(i)+w[0]*.45,0,cc(j)+w[1]*.45);g.rotation.y=Math.atan2(-w[0],-w[1]);LG.add(g);n++}
+ let na=0;for(let j=2;j<GH-1&&na<9;j++)for(let i=1;i<GW-1&&na<9;i++){if(solid(ch(i,j))||rnd()>.18)continue;const w=W.find(d=>ch(i+d[0],j+d[1])==='#'&&j+d[1]>0);if(!w)continue;
+  const p=new T.Mesh(new T.PlaneGeometry(1.3,.9),artMat[na%3]);p.position.set(cc(i)+w[0]*(CS/2-.03),1.75,cc(j)+w[1]*(CS/2-.03));p.rotation.y=Math.atan2(-w[0],-w[1]);LG.add(p);na++}
  for(let i=0;i<DN;i++)dp.set([2+rnd()*(GW*CS-4),.3+rnd()*2.6,2+rnd()*(GH*CS-4)],i*3);dg.attributes.position.needsUpdate=true}
 function build(n){lv=n;if(LG)scene.remove(LG);LG=new T.Group();scene.add(LG);floors=[];lamps=[];
  const rows=LEVELS[n].m;GW=Math.max(...rows.map(r=>r.length));GH=rows.length;grid=rows.map(r=>r.padEnd(GW,'#'));
@@ -156,6 +167,9 @@ function build(n){lv=n;if(LG)scene.remove(LG);LG=new T.Group();scene.add(LG);flo
  const inst=(geo,mat,list,y,surf,cast,dz=0)=>{if(!list.length)return;const m=new T.InstancedMesh(geo,mat,list.length);list.forEach(([i,j],k)=>{D.position.set(cc(i),y,cc(j)+dz);D.updateMatrix();m.setMatrixAt(k,D.matrix)});
   m.receiveShadow=true;m.castShadow=cast;m.userData.surf=surf;LG.add(m);if(surf)floors.push(m)};
  inst(boxG,M.concrete,L.wall,WH/2,null,true);inst(winG,glassWin,L.win,WH/2,null,false,CS/2-.1);
+ {const bg=new T.BoxGeometry(CS+.06,.22,CS+.06),trim=y=>{const m=new T.InstancedMesh(bg,M.wood,L.wall.length);L.wall.forEach(([i,j],k)=>{D.position.set(cc(i),y,cc(j));D.updateMatrix();m.setMatrixAt(k,D.matrix)});m.receiveShadow=true;LG.add(m)};if(L.wall.length){trim(.11);trim(WH-.11)}
+  const pg=new T.BoxGeometry(.07,WH,.16),pm=new T.InstancedMesh(pg,M.metal,L.win.length+1);L.win.forEach(([i],k)=>{D.position.set(i*CS,WH/2,CS-.1);D.updateMatrix();pm.setMatrixAt(k,D.matrix)});D.position.set(GW*CS,WH/2,CS-.1);D.updateMatrix();pm.setMatrixAt(L.win.length,D.matrix);pm.castShadow=true;LG.add(pm);
+  const tm=new T.Mesh(new T.BoxGeometry(GW*CS,.07,.16),M.metal);tm.position.set(GW*CS/2,1.6,CS-.1);tm.castShadow=true;LG.add(tm)}
  inst(plG,M.wood,L.wood,0,'wood');inst(plG,M.marble,L.marble,0,'marble');inst(plG,M.glass,L.glass,0,'glass');
  inst(plG,M.wood,L.rug,0,'wood');inst(plG,M.rug,L.rug,.012,'rug');
  floors=floors.filter(m=>!(m.material===M.wood&&m.count===L.rug.length&&L.rug.length&&m.userData.surf==='wood'&&false));
@@ -184,9 +198,9 @@ function use(){if(state!=='play'||crack>0)return;const ds=Math.hypot(P.x-safe.po
  else if(de<2.4){if(hasCard){if(lv>=2)finish(true);else{build(lv+1)}}else say('Elevator locked — need the keycard')}
  else say('Nothing here')}
 function die(){state='dead';crack=0;ov('CAUGHT','He found you.','TRY AGAIN');sfx(200,1.4,.8,null,.5)}
-function finish(){state='won';ov('ESCAPED','The doors close on the silence.','PLAY AGAIN')}
+function finish(){state='won';ov('ESCAPED','The doors close on the silence.<br><br>Quiet Floor — created by <b>Rakshit Sati</b>','PLAY AGAIN')}
 function ov(h,t,b){$('ov').style.display='flex';$('ov').querySelector('h1').textContent=h;$('ovt').innerHTML=t;$('go').textContent=b;if(document.pointerLockElement)document.exitPointerLock()}
-$('go').onclick=()=>{initAudio();if(state==='won'){lv=0}if(state==='menu'||state==='won'||state==='dead')build(state==='dead'?lv:lv);state='play';$('ov').style.display='none';if(!coarse)R.domElement.requestPointerLock()};
+$('go').onclick=()=>{initAudio();resize();setTimeout(resize,300);if(state==='won'){lv=0}if(state==='menu'||state==='won'||state==='dead')build(state==='dead'?lv:lv);state='play';$('ov').style.display='none';if(!coarse)R.domElement.requestPointerLock()};
 /* ---------- input ---------- */
 addEventListener('keydown',e=>{K[e.code]=1;if(e.code==='ShiftLeft')shiftK=true;if(e.code==='KeyC'){crT=!crT;spT=false}if(e.code==='Space'||e.code==='KeyG'){toss();e.preventDefault()}if(e.code==='KeyE')use();if(e.code==='KeyQ')leanK=-1;if(e.code==='KeyR')leanK=1});
 addEventListener('keyup',e=>{K[e.code]=0;if(e.code==='ShiftLeft')shiftK=false;if((e.code==='KeyQ'&&leanK<0)||(e.code==='KeyR'&&leanK>0))leanK=0});
@@ -203,11 +217,20 @@ addEventListener('mousedown',e=>{if(state==='play'&&!coarse){if(!document.pointe
  document.querySelectorAll('#btns button').forEach(b=>b.onpointerdown=e=>{e.preventDefault();const k=b.dataset.b;
   if(k==='crouch'){crT=!crT;spT=false}else if(k==='sprint'){spT=!spT;crT=false}else if(k==='toss')toss();else use();
   document.querySelector('[data-b=crouch]').classList.toggle('on',crT);document.querySelector('[data-b=sprint]').classList.toggle('on',spT)})}
+/* ---------- HUD: sound radar + stealth status ---------- */
+const rd=$('radar').getContext('2d');let lastSt='';
+function hudUpdate(){rd.clearRect(0,0,120,120);rd.strokeStyle='rgba(150,200,255,.3)';rd.lineWidth=1;[56,37,18].forEach(r=>{rd.beginPath();rd.arc(60,60,r,0,7);rd.stroke()});
+ rd.fillStyle='rgba(127,212,255,.9)';rd.beginPath();rd.moveTo(60,52);rd.lineTo(55,66);rd.lineTo(65,66);rd.fill();if(state!=='play')return;
+ const dx=A.x-P.x,dz=A.z-P.z,d=Math.hypot(dx,dz);
+ if(d<16||A.mode!=='patrol'){let bx=(dx*Math.cos(P.yaw)-dz*Math.sin(P.yaw))*3.4,by=(-dx*Math.sin(P.yaw)-dz*Math.cos(P.yaw))*3.4;const m=Math.hypot(bx,by);if(m>54){bx*=54/m;by*=54/m}
+  rd.fillStyle=A.mode==='hunt'?'#ff4a3a':'#ffb45a';rd.beginPath();rd.arc(60+bx,60-by,4.5,0,7);rd.fill()}
+ const st=A.mode==='hunt'?['HUNTED','#ff5a4a']:A.mode==='patrol'?(d<9?['NEARBY','#ffb45a']:['HIDDEN','#7fffb0']):['SEARCHING','#ffb45a'];
+ if(st[0]!==lastSt){lastSt=st[0];$('stat').textContent=st[0];$('stat').style.color=st[1];$('dot').style.background=st[1]}}
 /* ---------- main loop ---------- */
 let last=performance.now(),ema=16,flash=0,thT=14,elapsed=0,adaptT=0;
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/1000);last=now;elapsed+=dt;ema=ema*.95+dt*1000*.05;
  adaptT+=dt;if(adaptT>3){adaptT=0;if(ema>22){if(comp&&fx>1){fx=1;ssao.enabled=false}else if(comp&&fx===1){fx=0;R.toneMapping=T.ACESFilmicToneMapping}else if(pr>.8){pr=Math.max(.75,pr-.25);R.setPixelRatio(pr);resize()}}}
- const time=elapsed;if(HQ){R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=(fc++&1)===0}
+ const time=elapsed;VM.visible=state==='play';if(HQ){R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=(fc++&1)===0}
  if(state==='play'){
   tossCd-=dt;const mx=(K.KeyD?1:0)-(K.KeyA?1:0)+J.x,mz=(K.KeyW?1:0)-(K.KeyS?1:0)+J.z;let l=Math.hypot(mx,mz);P.moving=l>.08&&crack<=0;
   const sp=crT?1.5:sprint()?5.4:3.1;
@@ -225,11 +248,11 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
   const shk=threat*.025,bobA=P.moving?(sprint()?.07:crT?.025:.045):0,tf=sprint()?82:72;
   if(Math.abs(cam.fov-tf)>.1){cam.fov+=(tf-cam.fov)*Math.min(1,dt*6);cam.updateProjectionMatrix()}
   cam.position.set(P.x+Math.cos(P.yaw)*P.lean*.35+(rnd()-.5)*shk,P.eye+Math.sin(P.bob*2)*bobA+(rnd()-.5)*shk,P.z-Math.sin(P.yaw)*P.lean*.35+(rnd()-.5)*shk);
-  cam.rotation.set(P.pitch+Math.sin(P.bob)*bobA*.25,P.yaw,P.roll);
+  cam.rotation.set(P.pitch+Math.sin(P.bob)*bobA*.25,P.yaw,P.roll);VM.position.set(-.26+Math.sin(P.bob)*bobA*.5,-.24-Math.abs(Math.sin(P.bob))*bobA*.8-(sprint()?.03:0),-.45);VM.scr.material.color.setHSL(Math.max(0,.33-lvlN/30*.33),1,.5);
   if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').style.opacity=0}
   const near=Math.hypot(P.x-safe.position.x,P.z-safe.position.z)<2.4&&!hasCard||Math.hypot(P.x-elev.position.x,P.z-elev.position.z)<2.4;
   if(near&&msgT<=0){$('msg').textContent=coarse?'Tap USE':'Press E';$('msg').style.opacity=.7}
- }else{cam.rotation.y+=dt*.05}
+ }else{cam.position.set(GW+Math.sin(time*.1)*3,1.5,5);cam.rotation.set(-.03,Math.sin(time*.07)*.3,0)}
  // lights
  PL.forEach((l,k)=>{const f=k===3?(rnd()<.04?.15:.85+Math.sin(time*13+k)*.1):.95+Math.sin(time*3+k)*.05;l.intensity=(l.base||1)*f*(1+flash)});
  flash*=Math.pow(.02,dt);hemi.intensity=.45+flash*2.5;moon.intensity=1.4+flash*3;
@@ -238,10 +261,11 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
  rings.forEach(m=>{if(m.life>0){m.life-=dt;const k=1-m.life/m.max;m.scale.setScalar(.3+k*m.rad);m.material.opacity=.5*(1-k);if(m.life<=0)m.visible=false}});
  const a=rg.attributes.position.array;for(let i=0;i<RN;i++){let y=a[i*6+1]-28*dt;if(y<0)y=14;a[i*6+1]=y;a[i*6+4]=y-.7}rg.attributes.position.needsUpdate=true;
  for(let i=0;i<DN;i++){dp[i*3]+=Math.sin(time*.4+i)*dt*.06;dp[i*3+1]+=Math.cos(time*.3+i*1.7)*dt*.04}dg.attributes.position.needsUpdate=true;
+ wetTex.offset.y-=dt*.25;hudUpdate();
  // HUD meter
  lvlN*=Math.exp(-2.6*dt);const db=Math.round(30+lvlN*2.3);$('db').textContent=db;$('db').style.color=db>70?'#ff6a5a':db>50?'#ffd45a':'#7fffb0';$('bar').style.width=Math.min(100,(db-28)*1.2)+'%';
  if(state==='play')obj();
- listen();if(comp&&fx>0)comp.render(dt);else R.render(scene,cam)}
+ listen();if(comp&&fx>0){finP.uniforms.t.value=time%100;comp.render(dt)}else R.render(scene,cam)}
 /* ---------- post-processing (desktop / ?hq=1): bloom + SSAO + ACES, medium quality ---------- */
 function refreshNOAO(){NOAO=[];scene.traverse(o=>{if(o.isSprite||o.isPoints||o.isLine||(o.material&&o.material.transparent))NOAO.push(o)})}
 function initFX(){if(!HQ||!T.EffectComposer||!T.SSAOPass||!T.UnrealBloomPass||!T.RenderPass||!T.ShaderPass||!T.MaskPass)return;
@@ -252,7 +276,7 @@ function initFX(){if(!HQ||!T.EffectComposer||!T.SSAOPass||!T.UnrealBloomPass||!T
   const o=ssao.render.bind(ssao);ssao.render=function(a,b,c,d,e){const v=NOAO.map(x=>x.visible);NOAO.forEach(x=>x.visible=false);o(a,b,c,d,e);NOAO.forEach((x,i)=>x.visible=v[i])};
   comp.addPass(ssao);
   comp.addPass(new T.UnrealBloomPass(new T.Vector2(w/2,h/2),.45,.6,.6));
-  const fin=new T.ShaderPass({uniforms:{tDiffuse:{value:null},ex:{value:1.25}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:'uniform sampler2D tDiffuse;uniform float ex;varying vec2 vUv;vec3 aces(vec3 x){x*=ex*.6;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}void main(){vec4 c=texture2D(tDiffuse,vUv);gl_FragColor=vec4(pow(aces(c.rgb),vec3(1./2.2)),1.);}'});
+  const fin=finP=new T.ShaderPass({uniforms:{tDiffuse:{value:null},ex:{value:1.25},t:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:'uniform sampler2D tDiffuse;uniform float ex,t;varying vec2 vUv;vec3 aces(vec3 x){x*=ex*.6;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t)*43758.5453);}void main(){vec2 d=vUv-.5;float r=dot(d,d);vec2 o=d*r*.018;vec3 c=vec3(texture2D(tDiffuse,vUv+o).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-o).b);float l=dot(c,vec3(.3,.59,.11));c=mix(c*vec3(.82,.95,1.15),c*vec3(1.12,1.,.88),smoothstep(.05,.6,l));c=pow(aces(c),vec3(1./2.2));c+=(h(vUv*800.)-.5)*.035;c*=1.-r*.9;gl_FragColor=vec4(c,1.);}'});
   fin.renderToScreen=true;comp.addPass(fin);fx=2;refreshNOAO()}catch(e){console.warn('FX disabled',e);comp=null;fx=0;R.toneMapping=T.ACESFilmicToneMapping}}
 build(0);initFX();cam.position.set(P.x,1.6,P.z);cam.rotation.set(0,Math.PI,0);requestAnimationFrame(frame);
